@@ -48,6 +48,12 @@ Claude Code を「アシスタント」ではなく **自分の会社の AI CEO*
 - 動作は Windows 11 で確かめています。Mac・Linux は試していません。質問・要望への返答はしていないので、自由に書き換えて使ってください。
 - CEO の判断は間違えることがあります。お金や社外に関わる行動は、必ず自分で確かめてから承認してください。
 
+## 運営の記録(note)
+
+このテンプレートの元になった会社を、実際に回して起きたこと(失敗と直し方)を note に書いています。
+
+- マガジン「AI CEO の運営記録」: https://note.com/atatakai_te/m/m55c1cac47bd2
+
 ## 更新の履歴
 
 - 2026-11-26(v1.1): 無人の定期実行の権限を絞った(`management/automation/headless-permissions.json`)。それまでは無人の回に Bash を無条件で許していて、Web で読んだ文に指示が仕込まれていると、PC 上の何でも実行されるおそれがあった。前の版を使っている人は、`run-skill.ps1` と `headless-permissions.json` を入れ替えてください
