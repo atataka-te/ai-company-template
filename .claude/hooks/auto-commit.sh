@@ -5,13 +5,26 @@
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
+# 新しいファイルのうち、外から預かったデータになりやすい種類(表計算・文書・PDF・圧縮ファイル)と 10MB を超えるものは
+# 自動では入れない。人から受け取った資料が、そのままリモートに送られるのを防ぐため。残したものは開始時のフックが ⚠ で CEO に渡す。
+# 同じ判定を .claude/hooks/session-start.sh でも使う(変えるときは両方)
+held_re='\.(xlsx|xlsm|xls|csv|docx|doc|pdf|zip)$'
+held_max=10485760
+
 if [ -n "$(git status --porcelain)" ]; then
-  git add -A
-  files=$(git diff --cached --name-only | head -n 5 | tr '\n' ' ')
-  count=$(git diff --cached --name-only | wc -l | tr -d ' ')
-  git commit -q \
-    -m "自動保存: ${count}件のファイルを更新 (${files% })" \
-    -m "Co-Authored-By: Claude <noreply@anthropic.com>" || exit 0
+  git add -u   # 記録にあるファイルの変更・削除
+  git ls-files --others --exclude-standard -z | while IFS= read -r -d '' f; do
+    printf '%s' "$f" | grep -qiE "$held_re" && continue
+    [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt "$held_max" ] && continue
+    printf '%s\0' "$f"
+  done | git add --pathspec-from-file=- --pathspec-file-nul 2>/dev/null
+  if ! git diff --cached --quiet; then
+    files=$(git diff --cached --name-only | head -n 5 | tr '\n' ' ')
+    count=$(git diff --cached --name-only | wc -l | tr -d ' ')
+    git commit -q \
+      -m "自動保存: ${count}件のファイルを更新 (${files% })" \
+      -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+  fi
 fi
 
 # リモート(origin)がなければ push しない

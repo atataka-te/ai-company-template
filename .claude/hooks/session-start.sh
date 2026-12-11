@@ -27,6 +27,14 @@ if git remote get-url origin >/dev/null 2>&1; then
   echo
 fi
 
+# 自動保存が入れずに残した新しいファイル(預かったデータになりやすい種類・10MB 超。判定は auto-commit.sh と同じ)
+held=$(git ls-files --others --exclude-standard -z 2>/dev/null | while IFS= read -r -d '' f; do
+  if printf '%s' "$f" | grep -qiE '\.(xlsx|xlsm|xls|csv|docx|doc|pdf|zip)$' || [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 10485760 ]; then
+    printf '  - %s\n' "$f"
+  fi
+done)
+[ -n "$held" ] && printf '%s\n%s\n\n' "## ⚠ 自動保存しなかった新しいファイル(中身を見て、個人情報・預かったデータなら .gitignore に足す。会社の成果物なら自分でコミットする)" "$held"
+
 # 定期実行の結果(management/automation の仕組みが書くログ)。オーナーに聞かれる前に CEO から報告するため
 logdir="${LOCALAPPDATA:-$HOME/.local/share}/ai-company/logs"
 if [ -d "$logdir" ]; then

@@ -15,7 +15,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $runner = Join-Path $PSScriptRoot 'run-skill.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runner`" -Skill $Skill"
+# powershell.exe を直接起動すると、Windows 11 では既定の端末(Windows Terminal)が窓を開き、-WindowStyle Hidden が効かない。
+# その窓を閉じると実行が強制終了する(終了コード 0xC000013A)。conhost --headless を通すと、窓を出さずに最後まで動く
+$psArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runner`" -Skill $Skill"
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe $psArgs"
 
 if ($Weekly) {
     $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Weekly -At $At
