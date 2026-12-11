@@ -50,6 +50,39 @@ if [ -d "$logdir" ]; then
   echo
 fi
 
+# 来るはずだったのに来なかった回。ログは動いた回の分しか残らないので、予定(register-task.ps1 が書く schedule.txt)と比べる。
+# PC の電源が切れていた・タスクが起きなかった回は、これがないと誰も気づかない。予定の時刻から 90 分たった回を、直近 7 日分見る。
+# 遅れて動いた回(PC を後から起動した等)は、次の予定の時刻までにログがあれば「来た」とみなす
+sched=management/automation/schedule.txt
+if [ -f "$sched" ]; then
+  now=$(date +%s); missing=""
+  while IFS='|' read -r skill kind wday at since; do
+    since=${since%$'\r'}
+    case "$skill" in ''|'#'*) continue ;; esac
+    case "$wday" in Monday) wd=1 ;; Tuesday) wd=2 ;; Wednesday) wd=3 ;; Thursday) wd=4 ;; Friday) wd=5 ;; Saturday) wd=6 ;; Sunday) wd=7 ;; *) wd="" ;; esac
+    for d in 7 6 5 4 3 2 1 0; do
+      day=$(date -d "$d days ago" +%Y-%m-%d); dow=$(date -d "$day" +%u)
+      case "$kind" in
+        weekdays) [ "$dow" -le 5 ] || continue; gap=1; [ "$dow" -eq 5 ] && gap=3 ;;
+        weekly)   [ "$dow" = "$wd" ] || continue; gap=7 ;;
+        *)        gap=1 ;;
+      esac
+      due=$(date -d "$day $at" +%s 2>/dev/null) || continue
+      [ $((now - due)) -ge 5400 ] || continue
+      [ -n "$since" ] && [ "$due" -lt "$(date -d "$since" +%s 2>/dev/null || echo 0)" ] && continue
+      from=$(date -d "@$due" +%Y-%m-%d_%H%M); to=$(date -d "@$((due + gap * 86400))" +%Y-%m-%d_%H%M)
+      found=""
+      for f in "$logdir"/*_"$skill".log; do
+        [ -f "$f" ] || continue
+        ts=$(basename "$f"); ts=${ts:0:15}
+        if [[ ! "$ts" < "$from" && "$ts" < "$to" ]]; then found=1; break; fi
+      done
+      [ -n "$found" ] || missing="$missing $day の $skill($at);"
+    done
+  done < "$sched"
+  [ -n "$missing" ] && { echo "## ⚠ 来なかった定期実行(ログが無い。PC の電源オフか、タスクが起きなかった。オーナーに聞かれる前に報告する)"; echo "-$missing"; echo; }
+fi
+
 echo "## management/vision.md"
 cat management/vision.md 2>/dev/null
 echo

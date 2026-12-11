@@ -56,6 +56,7 @@ Claude Code を「アシスタント」ではなく **自分の会社の AI CEO*
 
 ## 更新の履歴
 
+- 2026-12-11(v1.3): 来なかった定期実行を、会話の開始時に出すようにした。ログは動いた回の分しか残らないので、PC の電源が切れていた回やタスクが起きなかった回は、これまで誰も気づかなかった。`register-task.ps1` が予定を `management/automation/schedule.txt` に書き、`session-start.sh` が予定とログを比べる。前の版で登録した人は、`register-task.ps1` をもう一度実行すると予定が書かれる
 - 2026-12-11(v1.2): (1) 定期実行を `conhost --headless` から起動するようにした。Windows 11 では、タスクスケジューラから powershell.exe を直接起動すると、既定の端末(Windows Terminal)が窓を開き(`-WindowStyle Hidden` が効かない)、その窓を閉じると実行が強制終了していた。登録し直すには `register-task.ps1` をもう一度実行してください。(2) 自動保存(`auto-commit.sh`)が、新しい表計算・文書・PDF・圧縮ファイルと 10MB を超えるファイルを自動では入れないようにした。残したものは、会話の開始時に ⚠ で知らせる(`session-start.sh`)。人から受け取った資料がリモートに送られるのを防ぐため
 - 2026-11-26(v1.1): 無人の定期実行の権限を絞った(`management/automation/headless-permissions.json`)。それまでは無人の回に Bash を無条件で許していて、Web で読んだ文に指示が仕込まれていると、PC 上の何でも実行されるおそれがあった。前の版を使っている人は、`run-skill.ps1` と `headless-permissions.json` を入れ替えてください
 - 2026-11-23(v1.0): 公開

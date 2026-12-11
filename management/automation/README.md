@@ -7,6 +7,7 @@ Claude のアプリを開いていなくても、決まった時刻に会社の�
 | `register-task.ps1` | スキルをタスクスケジューラに登録する(`\ai-company\<スキル名>`) |
 | `run-skill.ps1` | タスクスケジューラから呼ばれ、スキルの本文を `claude -p` に渡して実行し、ログを残す |
 | `headless-permissions.json` | 無人の回に許すツール・コマンドと、禁止するものの一覧 |
+| `schedule.txt` | 登録した予定の一覧(`register-task.ps1` が書く。手で直さない)。会話の開始時のフックが、ログと比べて「来なかった回」を出す |
 
 ## 使い方
 
@@ -18,6 +19,8 @@ Claude のアプリを開いていなくても、決まった時刻に会社の�
    ```
 3. 今すぐ試す: `Start-ScheduledTask -TaskPath '\ai-company\' -TaskName company-review`
 4. 結果は `%LOCALAPPDATA%\ai-company\logs\` に残る。次の会話の開始時に、フックが直近2日分の結果(`exit=`)を CEO に渡す。
+5. 予定の時刻から 90 分たってもログが無い回(PC の電源が切れていた・タスクが起きなかった)は、会話の開始時に「⚠ 来なかった定期実行」として出る(直近 7 日分)。遅れて動いた回は、次の予定の時刻までにログがあれば「来た」とみなす。
+6. やめるとき: `register-task.ps1 -Skill <スキル名> -Remove`(タスクと schedule.txt の行を両方消す。タスクスケジューラの画面で消すと、schedule.txt に残って「来なかった」と出続ける)
 
 ## 決まり
 

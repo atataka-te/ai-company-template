@@ -4,16 +4,37 @@
 # 例: 平日 7:30 に毎日のスキルを動かす
 #   powershell -ExecutionPolicy Bypass -File register-task.ps1 -Skill my-daily-skill -Weekdays -At 07:30
 # 登録先: タスクスケジューラの \ai-company\<Skill>。サインインしている間だけ動く(パスワードは保存しない)。
-# 消すとき: Unregister-ScheduledTask -TaskPath '\ai-company\' -TaskName <Skill>
+# 消すとき: powershell -ExecutionPolicy Bypass -File register-task.ps1 -Skill <Skill> -Remove
+# 登録した予定は schedule.txt にも書く。会話の開始時のフックが、予定とログを比べて「来なかった回」を CEO に渡す
 param(
     [Parameter(Mandatory = $true)][string]$Skill,
     [string]$At = '10:00',
     [string]$Weekly,          # 曜日(Sunday など)。指定すると毎週その曜日
     [switch]$Weekdays,        # 平日(月〜金)の毎日
-    [switch]$WakeToRun        # スリープ中なら PC を起こして実行する
+    [switch]$WakeToRun,       # スリープ中なら PC を起こして実行する
+    [switch]$Remove           # 登録を消す(schedule.txt からも消す)
 )
 
 $ErrorActionPreference = 'Stop'
+
+# 予定の一覧(1 行 1 件: スキル|daily・weekdays・weekly|曜日|時刻|登録した日時)。同じスキルの古い行は消してから書く
+$schedule = Join-Path $PSScriptRoot 'schedule.txt'
+function Save-Schedule([string]$line) {
+    $lines = @()
+    if (Test-Path -LiteralPath $schedule) {
+        $lines = @(Get-Content -LiteralPath $schedule -Encoding utf8 | Where-Object { $_ -and -not $_.StartsWith("$Skill|") })
+    }
+    if ($line) { $lines += $line }
+    [System.IO.File]::WriteAllLines($schedule, [string[]]$lines, (New-Object System.Text.UTF8Encoding $false))
+}
+
+if ($Remove) {
+    Unregister-ScheduledTask -TaskPath '\ai-company\' -TaskName $Skill -Confirm:$false -ErrorAction SilentlyContinue
+    Save-Schedule ''
+    Write-Output "消しました: \ai-company\$Skill"
+    return
+}
+
 $runner = Join-Path $PSScriptRoot 'run-skill.ps1'
 # powershell.exe を直接起動すると、Windows 11 では既定の端末(Windows Terminal)が窓を開き、-WindowStyle Hidden が効かない。
 # その窓を閉じると実行が強制終了する(終了コード 0xC000013A)。conhost --headless を通すと、窓を出さずに最後まで動く
@@ -34,6 +55,8 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 2 -Re
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 
 Register-ScheduledTask -TaskPath '\ai-company\' -TaskName $Skill -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
+$kind = if ($Weekly) { 'weekly' } elseif ($Weekdays) { 'weekdays' } else { 'daily' }
+Save-Schedule ("{0}|{1}|{2}|{3}|{4}" -f $Skill, $kind, $Weekly, $At, (Get-Date -Format 'yyyy-MM-dd HH:mm'))
 Write-Output "登録しました: \ai-company\$Skill"
 Write-Output "試しに今すぐ動かす: Start-ScheduledTask -TaskPath '\ai-company\' -TaskName $Skill"
 Write-Output "ログ: $env:LOCALAPPDATA\ai-company\logs"
